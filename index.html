@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>献立スワイプ</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif;
+    color: #382c25;
+    background: #eae1d8;
+    --paper: #fffdf9;
+    --line: #e7d8ca;
+    --muted: #6b5749;
+    --green: #245843;
+    --blue: #204bc5;
+    --orange: #a44319;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  button, input, select { font: inherit; }
+  button {
+    min-height: 36px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    color: inherit;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .48; cursor: default; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
+  h1 { font-size: 1.22rem; }
+  h2 { font-size: 1rem; }
+  h3 { font-size: .9rem; }
+  #app {
+    width: 100%;
+    max-width: 440px;
+    height: 100vh;
+    height: 100dvh;
+    margin-inline: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex;
+    flex-direction: column;
+    background: #fbf4ec;
+  }
+  .screen {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .bar { flex: none; padding: 7px 10px; background: var(--paper); }
+  header.bar { border-bottom: 1px solid var(--line); }
+  footer.bar { border-top: 1px solid var(--line); }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    padding: 8px 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+  }
+  .wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .spread { justify-content: space-between; }
+  .stack { display: grid; gap: 6px; min-width: 0; }
+  .block + .block { margin-top: 10px; }
+  .small { color: var(--muted); font-size: .76rem; line-height: 1.4; }
+  .chip { min-height: 32px; padding: 4px 8px; font-size: .8rem; }
+  .chosen, .chip[aria-pressed="true"] {
+    background: #e4f2e8;
+    border-color: #a9c9b5;
+    color: #184534;
+  }
+  .remove { background: #fff0df; border-color: #e2b391; }
+  .clear { min-height: 30px; border: 0; color: var(--orange); text-decoration: underline; background: transparent; }
+  input[type="text"], input[type="password"] {
+    flex: 1 1 110px;
+    min-width: 0;
+    min-height: 36px;
+    border: 1px solid #cab6a5;
+    border-radius: 10px;
+    padding: 5px 8px;
+    background: white;
+    color: inherit;
+  }
+  .orange { background: var(--orange); color: white; border-color: transparent; }
+  .green { background: var(--green); color: white; border-color: transparent; }
+  .blue { background: var(--blue); color: white; border-color: transparent; }
+  .proposals button { min-height: 39px; font-size: .85rem; width: 100%; }
+  .count { margin-inline-start: 3px; font-size: .73rem; }
+  .swipe-body { display: flex; flex-direction: column; gap: 6px; }
+  #card {
+    flex: 1 0 auto;
+    min-width: 0;
+    padding: 9px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .visual { padding: 6px; border-radius: 11px; background: #f6e9da; display: grid; gap: 6px; }
+  .tag {
+    max-width: 100%;
+    padding: 3px 6px;
+    border-radius: 8px;
+    background: #eee3d6;
+    font-size: .75rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .style { background: #673b28; color: white; }
+  .extra { background: #fff0d7; border-color: #ce9655; color: #733e12; }
+  .tile {
+    flex: 1 1 50px;
+    max-width: 82px;
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 3px 2px;
+    border: 1px solid #dbcab7;
+    border-radius: 8px;
+    background: #fffaf3;
+    text-align: center;
+    overflow-wrap: anywhere;
+    font-size: .69rem;
+    line-height: 1.2;
+  }
+  .tile.chosen { background: #e4f2e8; border-color: #a9c9b5; }
+  .tile.extra { background: #fff0d7; border-color: #ce9655; }
+  .icon { font-size: 1.18rem; line-height: 1.2; }
+  .initial { padding: 1px 5px; border-radius: 5px; background: #eadcf1; color: #533665; }
+  .title { font-size: clamp(1.06rem, 4.6vw, 1.31rem); line-height: 1.24; }
+  .appearance { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+  .point {
+    padding: 6px 8px;
+    border-left: 3px solid #c57a46;
+    border-radius: 4px;
+    background: #fbefe3;
+    font-size: .8rem;
+    line-height: 1.4;
+  }
+  #flick { touch-action: none; user-select: none; padding-block: 2px; }
+  #gesture-help { text-align: center; }
+  .actions > button { flex: 1 1 55px; font-size: .8rem; }
+  .actions > .orange { flex-basis: 82px; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    font-size: .85rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--green); }
+  .check input:checked + span { text-decoration: line-through; color: var(--muted); }
+  .step-number { max-width: 6em; color: var(--green); font-size: .72rem; font-weight: 700; }
+  .video { display: inline-block; padding: 7px 8px; border-radius: 8px; background: #fff0e9; color: #8d2c1c; font-size: .84rem; text-decoration: none; font-weight: 700; }
+  dialog {
+    width: calc(100% - 20px);
+    max-width: 420px;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 11px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--paper);
+    color: inherit;
+  }
+  dialog::backdrop { background: #2d1a1366; }
+  .keep-row { padding-block: 6px; border-bottom: 1px solid var(--line); }
+  .keep-title { flex: 1 1 130px; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .status-banner {
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: #fff2dc;
+    border: 1px solid #e6c28a;
+    color: #5c3810;
+    font-size: .8rem;
+    font-weight: 700;
+  }
+  .api-box {
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <section id="input-screen" class="screen" aria-labelledby="app-title">
+    <header class="bar wrap spread">
+      <h1 id="app-title" tabindex="-1">献立スワイプ</h1>
+      <div class="wrap">
+        <button id="open-api" type="button" class="chip">API設定 <span id="api-badge" class="count">未設定</span></button>
+        <button id="open-keeps-top" type="button" class="chip">キープ <span id="keep-count-top" class="count">0</span></button>
+      </div>
+    </header>
+    <div class="scroll">
+      <p id="entry-status" class="status-banner" role="status" hidden></p>
+
+      <section class="block stack" aria-labelledby="selected-title">
+        <div class="wrap spread">
+          <h2 id="selected-title">選択中の食材 <small id="capacity"></small></h2>
+          <button id="clear" type="button" class="clear">すべて外す</button>
+        </div>
+        <p id="selection-empty" class="small">定番食材をタップするか、食材名を入力してください。</p>
+        <div id="selected" class="wrap"></div>
+      </section>
+
+      <section class="block stack" aria-label="食材を入力">
+        <form id="ingredient-form" class="wrap">
+          <label for="ingredient" class="sr-only">食材名</label>
+          <input id="ingredient" type="text" maxlength="160" placeholder="例：えのきとブロッコリー"
+                 autocomplete="off" enterkeyhint="done" aria-describedby="voice-help">
+          <button type="submit">追加</button>
+          <button id="voice" type="button">🎙 音声</button>
+        </form>
+        <p id="voice-help" class="small">音声入力は1つずつ入れてください。キーボードのマイクも使えます。</p>
+      </section>
+
+      <section class="block stack" aria-labelledby="quick-title">
+        <h2 id="quick-title">定番食材</h2>
+        <div id="quick" class="wrap"></div>
+      </section>
+
+      <section id="recent-section" class="block stack" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title">最近の食材</h2>
+        <div id="recent" class="wrap"></div>
+      </section>
+
+      <section class="block stack" aria-labelledby="mood-title">
+        <h2 id="mood-title">今日の気分・条件</h2>
+        <div id="moods" class="wrap"></div>
+      </section>
+    </div>
+
+    <footer class="bar stack proposals">
+      <button id="start-recommend" type="button" class="orange">全部使わなくてもOKおすすめ</button>
+      <button id="start-add" type="button" class="green">ほかに合う食材をちょい足しレシピ</button>
+      <button id="start-all" type="button" class="blue">選んだ食材を全部使う</button>
+    </footer>
+  </section>
+
+  <section id="swipe-screen" class="screen" hidden>
+    <header class="bar wrap spread">
+      <button id="swipe-home" type="button">← 食材</button>
+      <span id="progress" class="small"></span>
+      <button id="open-keeps" type="button">キープ <span id="keep-count" class="count">0</span></button>
+    </header>
+    <div id="swipe-body" class="scroll swipe-body">
+      <div id="flick">
+        <article id="card">
+          <div id="visual" class="visual"></div>
+          <h2 id="recipe-name" class="title" tabindex="-1"></h2>
+          <p id="appearance" class="appearance"></p>
+          <div id="recipe-tags" class="wrap"></div>
+          <p id="match" class="small"></p>
+          <p id="additions" class="small"></p>
+          <p id="unused" class="small"></p>
+          <p id="point" class="point"></p>
+        </article>
+      </div>
+      <p id="gesture-help" class="small">左右スワイプで切替 ／ 上スワイプで決定</p>
+    </div>
+    <footer class="bar wrap actions">
+      <button id="prev" type="button">← 前へ</button>
+      <button id="keep" type="button" aria-pressed="false">キープ</button>
+      <button id="decide" type="button" class="orange">これを作る</button>
+      <button id="next" type="button">次へ →</button>
+    </footer>
+  </section>
+
+  <section id="cook-screen" class="screen" hidden>
+    <header class="bar wrap spread">
+      <button id="cook-back" type="button">← 戻る</button>
+      <button id="cook-home" type="button">食材へ</button>
+    </header>
+    <div id="cook-body" class="scroll stack">
+      <h2 id="cook-name" class="title" tabindex="-1"></h2>
+      <p id="cook-appearance" class="appearance"></p>
+      <div class="wrap">
+        <a id="youtube" class="video" target="_blank" rel="noopener">▶ 料理名でYouTube検索</a>
+        <a id="youtube-food" class="video" target="_blank" rel="noopener">▶ 食材でYouTube検索</a>
+      </div>
+      <section class="block stack">
+        <h3>材料</h3>
+        <ul id="materials" class="list stack"></ul>
+      </section>
+      <section class="block stack">
+        <h3>作り方</h3>
+        <ul id="steps" class="list stack"></ul>
+      </section>
+    </div>
+    <footer class="bar">
+      <button id="done" type="button" class="green" style="width:100%">作り終わった！</button>
+    </footer>
+  </section>
+
+  <dialog id="keep-dialog" aria-labelledby="keep-dialog-title">
+    <div class="wrap spread" style="margin-bottom:8px">
+      <h2 id="keep-dialog-title">キープした献立</h2>
+      <button id="close-keeps" type="button">閉じる</button>
+    </div>
+    <div id="keep-list" class="stack"></div>
+  </dialog>
+
+  <dialog id="api-dialog" aria-labelledby="api-dialog-title">
+    <div class="wrap spread" style="margin-bottom:8px">
+      <h2 id="api-dialog-title">Gemini APIキー設定</h2>
+      <button id="close-api" type="button">閉じる</button>
+    </div>
+    <div class="stack api-box">
+      <p class="small">このブラウザに保存して直接Gemini APIを呼び出します（サーバーのデプロイ停止中でも利用できます）。</p>
+      <label for="api-key-input" class="small">Gemini APIキー</label>
+      <input id="api-key-input" type="password" placeholder="APIキーを貼り付け" autocomplete="off">
+      <div class="wrap spread">
+        <button id="save-api-key" type="button" class="green">保存する</button>
+        <button id="clear-api-key" type="button" class="remove">削除する</button>
+      </div>
+      <p id="api-dialog-msg" class="small"></p>
+    </div>
+  </dialog>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const QUICK = [
+  "豚こま", "鶏むね", "鶏もも", "ひき肉", "ウインナー", "ベーコン", "ツナ缶", "サバ缶",
+  "卵", "豆腐", "厚揚げ", "納豆", "チーズ",
+  "キャベツ", "もやし", "玉ねぎ", "にんじん", "じゃがいも", "大根", "白菜", "ピーマン",
+  "ブロッコリー", "小松菜", "ほうれん草", "ねぎ", "トマト", "なす", "しめじ", "えのき"
+];
+
+const MOODS = ["すべて", "時短", "15分以内", "さっぱり", "ほっこり", "ガッツリ", "洗い物少なめ"];
+const MODE_LABELS = { recommend: "おすすめ", add: "ちょい足し", all: "全部使う" };
+
+const FOOD_MAP = {
+  "豚こま": ["🥩", "protein"], "鶏むね": ["🍗", "protein"], "鶏もも": ["🍗", "protein"],
+  "ひき肉": ["🥩", "protein"], "ウインナー": ["🌭", "protein"], "ベーコン": ["🥓", "protein"],
+  "ツナ缶": ["🐟", "protein"], "サバ缶": ["🐟", "protein"],
+  "卵": ["🥚", "egg"], "豆腐": ["🧊", "soft"], "厚揚げ": ["🟧", "soft"],
+  "納豆": ["🫘", "soft"], "チーズ": ["🧀", "other"],
+  "キャベツ": ["🥬", "veg"], "もやし": ["🌱", "soft"], "玉ねぎ": ["🧅", "veg"],
+  "にんじん": ["🥕", "firm"], "じゃがいも": ["🥔", "firm"], "大根": ["🤍", "firm"],
+  "白菜": ["🥬", "soft"], "ピーマン": ["🫑", "veg"], "ブロッコリー": ["🥦", "veg"],
+  "小松菜": ["🥬", "soft"], "ほうれん草": ["🥬", "soft"], "ねぎ": ["🧅", "soft"],
+  "トマト": ["🍅", "soft"], "なす": ["🍆", "soft"], "しめじ": ["🍄", "soft"], "えのき": ["🍄", "soft"]
+};
+
+function foodInfo(name) { return FOOD_MAP[name] || ["", "veg"]; }
+
+const RECENT_KEY = "kondate_recent_v1";
+const KEEP_KEY = "kondate_keeps_v1";
+const API_KEY_STORAGE = "kondate_gemini_api_key_v1";
+const MAX_SELECTED = 12;
+
+function load(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+function save(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+function getSavedApiKey() {
+  try {
+    return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+  } catch { return ""; }
+}
+function setSavedApiKey(val) {
+  try {
+    const clean = String(val || "").trim();
+    if (clean) localStorage.setItem(API_KEY_STORAGE, clean);
+    else localStorage.removeItem(API_KEY_STORAGE);
+  } catch {}
+}
+
+const state = {
+  selected: [],
+  recent: load(RECENT_KEY, []),
+  keeps: load(KEEP_KEY, []),
+  mood: "すべて",
+  selection: [],
+  mode: "recommend",
+  queue: [],
+  index: 0,
+  cooking: null,
+  checks: new Map()
+};
+
+function notice(msg) {
+  const box = $("entry-status");
+  if (!msg) {
+    box.hidden = true;
+    box.textContent = "";
+  } else {
+    box.hidden = false;
+    box.textContent = msg;
+  }
+}
+
+function updateApiBadge() {
+  const hasKey = Boolean(getSavedApiKey());
+  $("api-badge").textContent = hasKey ? "設定済" : "未設定";
+}
+
+function addIngredients(rawText) {
+  const parts = String(rawText)
+    .split(/[、,・\sと＆&]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (!parts.length) return;
+  let added = 0;
+  for (const name of parts) {
+    if (state.selected.includes(name)) continue;
+    if (state.selected.length >= MAX_SELECTED) {
+      notice(`食材は最大${MAX_SELECTED}個まで選べます。`);
+      break;
+    }
+    state.selected.push(name);
+    if (!QUICK.includes(name)) {
+      state.recent = [name, ...state.recent.filter(x => x !== name)].slice(0, 10);
+      save(RECENT_KEY, state.recent);
+    }
+    added++;
+  }
+  if (added > 0 && state.selected.length < MAX_SELECTED) notice("");
+  renderInput();
+}
+
+function toggleIngredient(name) {
+  if (state.selected.includes(name)) {
+    state.selected = state.selected.filter(x => x !== name);
+    notice("");
+  } else {
+    if (state.selected.length >= MAX_SELECTED) {
+      notice(`食材は最大${MAX_SELECTED}個まで選べます。`);
+      return;
+    }
+    state.selected.push(name);
+    notice("");
+  }
+  renderInput();
+}
+
+function renderInput() {
+  $("capacity").textContent = `(${state.selected.length}/${MAX_SELECTED})`;
+  $("selection-empty").hidden = state.selected.length > 0;
+  $("clear").hidden = state.selected.length === 0;
+  $("keep-count-top").textContent = String(state.keeps.length);
+  updateApiBadge();
+
+  const selBox = $("selected");
+  selBox.replaceChildren(...state.selected.map(name => {
+    const [emoji] = foodInfo(name);
+    const btn = el("button", "chip remove", `${emoji ? emoji + " " : ""}${name} ×`);
+    btn.type = "button";
+    btn.addEventListener("click", () => toggleIngredient(name));
+    return btn;
+  }));
+
+  const quickBox = $("quick");
+  quickBox.replaceChildren(...QUICK.map(name => {
+    const [emoji] = foodInfo(name);
+    const active = state.selected.includes(name);
+    const btn = el("button", "chip", `${emoji ? emoji + " " : ""}${name}`);
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(active));
+    btn.addEventListener("click", () => toggleIngredient(name));
+    return btn;
+  }));
+
+  const recSec = $("recent-section");
+  const recBox = $("recent");
+  if (state.recent.length) {
+    recSec.hidden = false;
+    recBox.replaceChildren(...state.recent.map(name => {
+      const active = state.selected.includes(name);
+      const btn = el("button", "chip", name);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(active));
+      btn.addEventListener("click", () => toggleIngredient(name));
+      return btn;
+    }));
+  } else {
+    recSec.hidden = true;
+  }
+
+  const moodBox = $("moods");
+  moodBox.replaceChildren(...MOODS.map(m => {
+    const btn = el("button", "chip", m);
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(state.mood === m));
+    btn.addEventListener("click", () => {
+      state.mood = m;
+      renderInput();
+    });
+    return btn;
+  }));
+}
+
+$("clear").addEventListener("click", () => {
+  state.selected = [];
+  notice("");
+  renderInput();
+});
+
+$("ingredient-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = $("ingredient");
+  addIngredients(input.value);
+  input.value = "";
+});
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRec) {
+  $("voice").hidden = true;
+} else {
+  const rec = new SpeechRec();
+  rec.lang = "ja-JP";
+  rec.interimResults = false;
+  $("voice").addEventListener("click", () => {
+    try {
+      rec.start();
+      notice("音声を聞き取っています...");
+    } catch {
+      notice("音声入力を開始できませんでした。");
+    }
+  });
+  rec.onresult = e => {
+    const text = e.results[0][0].transcript;
+    addIngredients(text);
+    notice(`「${text}」を追加しました。`);
+  };
+  rec.onerror = () => notice("音声を認識できませんでした。");
+}
+
+function makeDiagnosticRecipes(mode, names, mood, reasonText) {
+  const baseList = names.length ? names : ["キャベツ", "豚こま", "卵"];
+  return [
+    {
+      id: "diag-1",
+      title: `【通信確認】${baseList.slice(0, 2).join("・")}の献立案`,
+      primary: baseList,
+      extras: [],
+      ingredients: baseList.map(n => ({ name: n, amount: "適量" })),
+      steps: [
+        { text: "上部の「API設定」からGemini APIキーを保存すると、実際のAIレシピが生成されます。", uses: baseList },
+        { text: `現在の状態: ${reasonText}`, uses: baseList }
+      ],
+      style: "通信チェック",
+      vessel: "画面表示",
+      appearance: reasonText,
+      taste: mood === "すべて" ? "確認用" : mood,
+      minutes: 1,
+      oneDish: true,
+      point: "「API設定」にAPIキーを入れて保存し、もう一度ボタンを押してください。"
+    }
+  ];
+}
+
+function usedNames(recipe, names) {
+  const set = new Set([...(recipe.primary || []), ...(recipe.ingredients || []).map(i => i.name)]);
+  return names.filter(name => set.has(name));
+}
+
+function normalizeAiRecipes(list, mode, selection, mood) {
+  const modeKey = mode === "recommend" ? "any" : mode === "add" ? "addon" : "all";
+  return list.map((item, idx) => {
+    const used = Array.isArray(item.usedIngredients) ? item.usedIngredients : selection;
+    const extras = Array.isArray(item.addonIngredients) ? item.addonIngredients : [];
+    const primary = [...new Set([...used, ...extras])];
+    const ingredients = Array.isArray(item.ingredients)
+      ? item.ingredients.map(m => ({ name: m.name || "", amount: m.amount || "適量" }))
+      : primary.map(name => ({ name, amount: "適量" }));
+    const steps = Array.isArray(item.steps)
+      ? item.steps.map(text => ({
+          text: String(text).replace(/^\d+\.\s*/, ""),
+          uses: primary.filter(n => String(text).includes(n))
+        }))
+      : [];
+    return {
+      id: `ai-${Date.now()}-${idx}-${modeKey}`,
+      title: item.title || "AIおすすめ献立",
+      primary: primary.length ? primary : ["おまかせ食材"],
+      extras,
+      ingredients,
+      steps,
+      style: item.style || "おまかせ調理",
+      vessel: item.vessel || "お皿",
+      appearance: item.summary || "彩りよく仕上げた一品です。",
+      taste: item.moodTag || (mood === "すべて" ? "おすすめ" : mood),
+      minutes: Number(item.minutes) || 15,
+      oneDish: true,
+      point: item.tip || "火加減を見ながら仕上げてください。"
+    };
+  });
+}
+
+async function fetchRecipesFromGeminiDirect(apiKey, ingredients, mood, apiMode) {
+  const modeRule = apiMode === "all"
+    ? "指定された食材をできるだけすべて使ってください。"
+    : apiMode === "addon"
+      ? "指定された食材を活かしつつ、相性の良い食材を1〜2品ちょい足し（addonIngredients）しても構いません。"
+      : "指定された食材の一部だけでも、食材なしでも、気分に合う家庭料理を提案してください。";
+
+  const prompt = [
+    "あなたは家庭料理の献立アシスタントです。3つのレシピ案をJSONのみで出力してください。",
+    `選択食材: ${ingredients.length ? ingredients.join("、") : "なし"}`,
+    `気分・条件: ${mood}`,
+    `条件: ${modeRule}`,
+    '出力形式（JSONのみ、マークダウン記号不要）: {"recipes":[{"title":"料理名","style":"炒め物など","vessel":"フライパンなど","summary":"見た目の説明","moodTag":"気分タグ","minutes":15,"usedIngredients":["食材"],"addonIngredients":["追加食材"],"ingredients":[{"name":"材料名","amount":"分量"}],"steps":["手順1","手順2"],"tip":"コツ"}]}'
+  ].join("\n");
+
+const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
+  let lastError = null;
+
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(cleaned);
+      if (!Array.isArray(parsed.recipes) || !parsed.recipes.length) {
+        throw new Error("レシピ配列が空でした");
+      }
+      return parsed.recipes;
+    }
+    const errText = await res.text().catch(() => "");
+    lastError = new Error(`${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
+    if (res.status !== 404) {
+      throw lastError;
+    }
+  }
+  throw lastError || new Error("利用可能なGeminiモデルが見つかりませんでした");
+}
+
+async function fetchRecipes(ingredients, mood, apiMode) {
+  const directKey = getSavedApiKey();
+  if (directKey) {
+    return await fetchRecipesFromGeminiDirect(directKey, ingredients, mood, apiMode);
+  }
+  if (location.protocol.startsWith("http")) {
+    const res = await fetch("/.netlify/functions/recipe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ingredients, mood, mode: apiMode })
+    });
+    if (!res.ok) {
+      throw new Error(`サーバー関数エラー (HTTP ${res.status})`);
+    }
+    const data = await res.json();
+    if (!Array.isArray(data.recipes) || !data.recipes.length) {
+      throw new Error("サーバー関数からレシピが返りませんでした");
+    }
+    return data.recipes;
+  }
+  throw new Error("APIキーが未設定です。右上の「API設定」からキーを保存してください。");
+}
+
+function showScreen(name, focusId) {
+  for (const id of ["input", "swipe", "cook"]) $(`${id}-screen`).hidden = id !== name;
+  if (focusId) $(focusId).focus({ preventScroll: true });
+}
+
+async function start(mode) {
+  if (mode !== "recommend" && !state.selected.length) {
+    notice("食材を1つ以上追加してください。「全部使わなくてもOKおすすめ」は食材の指定なしでも使えます。");
+    $("ingredient").focus();
+    return;
+  }
+  state.selection = [...state.selected];
+  state.mode = mode;
+
+  const buttons = ["start-recommend", "start-add", "start-all"].map(id => $(id));
+  buttons.forEach(btn => { if (btn) btn.disabled = true; });
+  notice("AIが献立を考えています（数秒かかります）...");
+
+  const apiMode = mode === "recommend" ? "any" : mode === "add" ? "addon" : "all";
+  try {
+    const recipes = await fetchRecipes(state.selection, state.mood, apiMode);
+    state.queue = normalizeAiRecipes(recipes, mode, state.selection, state.mood);
+    notice("");
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    console.warn("AI生成エラー:", message);
+    notice(`AI生成に失敗しました: ${message}`);
+    state.queue = makeDiagnosticRecipes(mode, state.selection, state.mood, message);
+  } finally {
+    buttons.forEach(btn => { if (btn) btn.disabled = false; });
+  }
+  state.index = 0;
+  showScreen("swipe");
+  renderCard();
+  $("recipe-name").focus({ preventScroll: true });
+}
+
+function currentRecipe() {
+  return state.queue[state.index];
+}
+
+function renderCard() {
+  const recipe = currentRecipe();
+  if (!recipe) return;
+  const used = usedNames(recipe, state.selection);
+  const matched = new Set(used);
+  const extras = new Set(recipe.extras || []);
+  const unused = state.selection.filter(name => !matched.has(name));
+  const heading = el("div", "wrap");
+  heading.append(el("span", "tag style", recipe.style), el("span", "tag", recipe.vessel));
+
+  const tiles = el("div", "wrap");
+  for (const name of [...new Set([...recipe.primary, ...used])]) {
+    const [emoji] = foodInfo(name);
+    const tile = el("div", extras.has(name) ? "tile extra" : matched.has(name) ? "tile chosen" : "tile");
+    const picture = el("span", emoji ? "icon" : "icon initial", emoji || Array.from(name)[0]);
+    picture.setAttribute("aria-hidden", "true");
+    const prefix = extras.has(name) ? "＋ " : matched.has(name) ? "✓ " : "";
+    tile.append(picture, el("span", "", `${prefix}${name}`));
+    tiles.append(tile);
+  }
+  $("visual").replaceChildren(heading, tiles);
+  $("recipe-name").textContent = recipe.title;
+  $("appearance").textContent = recipe.appearance;
+  $("recipe-tags").replaceChildren(
+    el("span", "tag", `約${recipe.minutes}分`),
+    el("span", "tag", recipe.taste)
+  );
+
+  $("match").textContent = state.selection.length
+    ? `選択食材 ${used.length}/${state.selection.length}品 ${unused.length ? "使用" : "100%使用"}`
+    : "食材の指定なし";
+  $("additions").hidden = extras.size === 0;
+  $("additions").textContent = extras.size ? `ちょい足し（${extras.size}品） ${recipe.extras.join("・")}` : "";
+  $("unused").hidden = unused.length === 0;
+  $("unused").textContent = unused.length ? `今回は使わない食材 ${unused.join("・")}` : "";
+  $("point").textContent = recipe.point;
+
+  const condition = state.mood === "すべて" ? "" : ` · ${state.mood}`;
+  $("progress").textContent =
+    `${state.index + 1}/${state.queue.length} · ${MODE_LABELS[state.mode]}${condition}`;
+  $("prev").disabled = state.index === 0;
+  $("next").disabled = state.index === state.queue.length - 1;
+  $("swipe-body").scrollTop = 0;
+  updateKeepControls();
+}
+
+function move(delta) {
+  const index = state.index + delta;
+  if (index < 0 || index >= state.queue.length) return;
+  state.index = index;
+  renderCard();
+}
+
+$("start-recommend").addEventListener("click", () => start("recommend"));
+$("start-add").addEventListener("click", () => start("add"));
+$("start-all").addEventListener("click", () => start("all"));
+$("prev").addEventListener("click", () => move(-1));
+$("next").addEventListener("click", () => move(1));
+$("decide").addEventListener("click", () => openCooking(currentRecipe()));
+
+let gesture = null;
+const flick = $("flick");
+flick.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  flick.setPointerCapture(event.pointerId);
+});
+flick.addEventListener("pointerup", event => {
+  if (!gesture || gesture.id !== event.pointerId) return;
+  const dx = event.clientX - gesture.x;
+  const dy = event.clientY - gesture.y;
+  gesture = null;
+  if (dy < -44 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+    openCooking(currentRecipe());
+  } else if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    move(dx > 0 ? 1 : -1);
+  }
+});
+for (const eventName of ["pointercancel", "lostpointercapture"]) {
+  flick.addEventListener(eventName, () => { gesture = null; });
+}
+
+function updateKeepControls() {
+  const recipe = currentRecipe();
+  const kept = !!recipe && state.keeps.some(item => item.id === recipe.id);
+  $("keep-count").textContent = String(state.keeps.length);
+  $("keep-count-top").textContent = String(state.keeps.length);
+  $("keep").textContent = kept ? "✓ キープ済" : "キープ";
+  $("keep").setAttribute("aria-pressed", String(kept));
+  $("keep").classList.toggle("chosen", kept);
+}
+
+function writeKeeps() {
+  save(KEEP_KEY, state.keeps);
+  updateKeepControls();
+}
+
+$("keep").addEventListener("click", () => {
+  const recipe = currentRecipe();
+  if (!recipe) return;
+  if (state.keeps.some(item => item.id === recipe.id)) {
+    state.keeps = state.keeps.filter(item => item.id !== recipe.id);
+  } else {
+    state.keeps.push(recipe);
+  }
+  writeKeeps();
+});
+
+function renderKeeps() {
+  const list = $("keep-list");
+  list.replaceChildren();
+  if (!state.keeps.length) {
+    list.append(el("p", "small", "キープしたレシピはありません。"));
+    return;
+  }
+  for (const recipe of state.keeps) {
+    const row = el("div", "wrap keep-row");
+    const text = el("div", "keep-title stack");
+    text.append(el("h3", "", recipe.title), el("p", "appearance", recipe.appearance));
+    const cook = el("button", "orange", "作る");
+    const remove = el("button", "", "外す");
+    remove.setAttribute("aria-label", `${recipe.title}をキープから外す`);
+    cook.addEventListener("click", () => {
+      $("keep-dialog").close();
+      openCooking(recipe);
+    });
+    remove.addEventListener("click", () => {
+      state.keeps = state.keeps.filter(item => item.id !== recipe.id);
+      writeKeeps();
+      renderKeeps();
+    });
+    row.append(text, cook, remove);
+    list.append(row);
+  }
+}
+
+$("open-keeps").addEventListener("click", () => {
+  renderKeeps();
+  $("keep-dialog").showModal();
+});
+$("open-keeps-top").addEventListener("click", () => {
+  renderKeeps();
+  $("keep-dialog").showModal();
+});
+$("close-keeps").addEventListener("click", () => $("keep-dialog").close());
+
+$("open-api").addEventListener("click", () => {
+  $("api-key-input").value = getSavedApiKey();
+  $("api-dialog-msg").textContent = getSavedApiKey()
+    ? "現在このブラウザにAPIキーが保存されています。"
+    : "APIキーを入力して「保存する」を押してください。";
+  $("api-dialog").showModal();
+});
+$("close-api").addEventListener("click", () => $("api-dialog").close());
+$("save-api-key").addEventListener("click", () => {
+  const val = $("api-key-input").value.trim();
+  if (!val) {
+    $("api-dialog-msg").textContent = "空欄です。キーを貼り付けるか「削除する」を押してください。";
+    return;
+  }
+  setSavedApiKey(val);
+  updateApiBadge();
+  $("api-dialog-msg").textContent = "保存しました。献立ボタンを押すとAIレシピを生成します。";
+});
+$("clear-api-key").addEventListener("click", () => {
+  setSavedApiKey("");
+  $("api-key-input").value = "";
+  updateApiBadge();
+  $("api-dialog-msg").textContent = "APIキーを削除しました。";
+});
+
+function checkRow(text, note, checks, key) {
+  const item = el("li");
+  const label = el("label", "check");
+  const input = el("input");
+  input.type = "checkbox";
+  input.checked = checks.has(key);
+  input.addEventListener("change", () => {
+    if (input.checked) checks.add(key);
+    else checks.delete(key);
+  });
+  label.append(input, el("span", "", text));
+  if (note) label.append(el("span", "step-number", note));
+  item.append(label);
+  return item;
+}
+
+function openCooking(recipe) {
+  if (!recipe) return;
+  state.cooking = recipe;
+  if (!state.checks.has(recipe.id)) state.checks.set(recipe.id, new Set());
+  const checks = state.checks.get(recipe.id);
+  const extras = new Set(recipe.extras || []);
+  $("cook-name").textContent = recipe.title;
+  $("cook-appearance").textContent = recipe.appearance;
+  const ytBase = "https://www.youtube.com/results?search_query=";
+  $("youtube").href = ytBase + encodeURIComponent(`${recipe.title} 作り方`);
+  $("youtube-food").href = ytBase +
+    encodeURIComponent(`${recipe.primary.slice(0, 2).join(" ")} ${recipe.style} レシピ`);
+
+  $("materials").replaceChildren(...recipe.ingredients.map(({ name, amount }) => {
+    const numbers = recipe.steps.flatMap((step, index) => step.uses.includes(name) ? [index + 1] : []);
+    const addition = extras.has(name) ? "（ちょい足し）" : "";
+    return checkRow(`${name}${addition} ${amount}`,
+      numbers.length ? `工程${numbers.join(".")}` : "", checks, `material:${name}`);
+  }));
+  $("steps").replaceChildren(...recipe.steps.map((step, index) =>
+    checkRow(`${index + 1}. ${step.text}`, "", checks, `step:${index}`)));
+
+  showScreen("cook", "cook-name");
+  $("cook-body").scrollTop = 0;
+}
+
+function goHome() {
+  state.cooking = null;
+  renderInput();
+  showScreen("input", "app-title");
+}
+
+$("swipe-home").addEventListener("click", goHome);
+$("cook-home").addEventListener("click", goHome);
+$("cook-back").addEventListener("click", () => {
+  state.cooking = null;
+  showScreen("swipe", "recipe-name");
+});
+$("done").addEventListener("click", () => {
+  if (state.cooking) state.checks.delete(state.cooking.id);
+  goHome();
+  notice("調理お疲れさまでした！");
+});
+
+renderInput();
+</script>
+</body>
+</html>
