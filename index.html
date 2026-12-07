@@ -573,7 +573,6 @@ if (!SpeechRec) {
 }
 
 function makeDiagnosticRecipes() { return []; }
-   
 function usedNames(recipe, names) {
   const set = new Set([...(recipe.primary || []), ...(recipe.ingredients || []).map(i => i.name)]);
   return names.filter(name => set.has(name));
