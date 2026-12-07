@@ -572,9 +572,7 @@ if (!SpeechRec) {
   rec.onerror = () => notice("音声を認識できませんでした。");
 }
 
-function makeDiagnosticRecipes() {
-  return [];
-}
+function makeDiagnosticRecipes() { return []; }
       id: "diag-1",
       title: `【通信確認】${baseList.slice(0, 2).join("・")}の献立案`,
       primary: baseList,
