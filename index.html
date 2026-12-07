@@ -708,7 +708,7 @@ async function start(mode) {
     const message = err && err.message ? err.message : String(err);
     console.warn("AI生成エラー:", message);
     notice(`AI生成に失敗しました: ${message}`);
-    state.queue = makeDiagnosticRecipes(mode, state.selection, state.mood, message);
+    state.queue = [];
   } finally {
     buttons.forEach(btn => { if (btn) btn.disabled = false; });
   }
