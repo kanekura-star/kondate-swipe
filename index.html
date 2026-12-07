@@ -664,7 +664,7 @@ async function fetchRecipes(ingredients, mood, apiMode) {
     return await fetchRecipesFromGeminiDirect(directKey, ingredients, mood, apiMode);
   }
   if (location.protocol.startsWith("http")) {
-    const res = await fetch("[https://kondate-api.kaneda-kurazou.workers.dev](https://kondate-api.kaneda-kurazou.workers.dev)", {
+    const res = await fetch("https://kondate-api.kaneda-kurazou.workers.dev", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ingredients, mood, mode: apiMode })
