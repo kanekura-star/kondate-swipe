@@ -573,26 +573,7 @@ if (!SpeechRec) {
 }
 
 function makeDiagnosticRecipes() { return []; }
-      id: "diag-1",
-      title: `【通信確認】${baseList.slice(0, 2).join("・")}の献立案`,
-      primary: baseList,
-      extras: [],
-      ingredients: baseList.map(n => ({ name: n, amount: "適量" })),
-      steps: [
-        { text: "上部の「API設定」からGemini APIキーを保存すると、実際のAIレシピが生成されます。", uses: baseList },
-        { text: `現在の状態: ${reasonText}`, uses: baseList }
-      ],
-      style: "通信チェック",
-      vessel: "画面表示",
-      appearance: reasonText,
-      taste: mood === "すべて" ? "確認用" : mood,
-      minutes: 1,
-      oneDish: true,
-      point: "「API設定」にAPIキーを入れて保存し、もう一度ボタンを押してください。"
-    }
-  ];
-}
-
+   
 function usedNames(recipe, names) {
   const set = new Set([...(recipe.primary || []), ...(recipe.ingredients || []).map(i => i.name)]);
   return names.filter(name => set.has(name));
